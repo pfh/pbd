@@ -1,6 +1,4 @@
 
-//import { setupCounter } from './counter.ts'
-
 import { World, Ball, BallCollision, BallBox, Gravity, Drag } from '../world.ts';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
@@ -33,7 +31,7 @@ new Drag(world, ball2, 0.1);
 let e = 1;
 
 let balls = [ ];
-for(let i=0;i<40;i++) {
+for(let i=0;i<50;i++) {
     let r = 15 * (2+Math.sin(Math.PI*6*i/40)); //(i+4)*1.5;
     let ball = new Ball(world, r*r, r); //!!!
     balls.push(ball);
@@ -47,7 +45,7 @@ for(let i=0;i<40;i++) {
 
 for(let i=0;i<balls.length;i++) {
     for(let j=i+1;j<balls.length;j++) {
-        new BallCollision(world, e, balls[i], balls[j], balls[i].radius+balls[j].radius);
+        new BallCollision(world, e, balls[i], balls[j]);
     }
 }
 

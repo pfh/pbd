@@ -1,4 +1,6 @@
 
+type Vector = Float64Array<ArrayBufferLike> | number[];
+
 // https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform#JavaScript
 function randomNormal2D() {
     let theta  = 2 * Math.PI * Math.random();
@@ -15,40 +17,45 @@ export function times(n: number, func: Function, ...args: any[]) {
 }
 
 export function zeros(n: number) { 
-    return Array(n).fill(0); 
+    return new Float64Array(n); // MDN says contents are intialized to zero.
 }
 
-export function vecSub(a: number[], b: number[]) {
-    let result = Array(a.length);
+export function vecSub(a: Vector, b: Vector) {
+    let result = new Float64Array(a.length);
     for(let i=0;i<result.length;i++) result[i] = a[i]-b[i];
     return result;
 }
 
-export function vecAdd(a: number[], b: number[]) {
-    let result: number[] = Array(a.length);
+export function vecAdd(a: Vector, b: Vector) {
+    let result = new Float64Array(a.length);
     for(let i=0;i<result.length;i++) result[i] = a[i]+b[i];
     return result;
 }
 
-export function vecDot(a: number[], b: number[]) {
+export function vecDot(a: Vector, b: Vector) {
     let result = 0;
     for(let i=0;i<a.length;i++) result += a[i]*b[i];
     return result;
 }
 
-export function vecScale(a: number[], b: number) {
-    let result: number[] = Array(a.length);
+export function vecScale(a: Vector, b: number) {
+    let result = new Float64Array(a.length);
     for(let i=0;i<result.length;i++) result[i] = a[i]*b;
     return result;
 }
 
+export function vecIndex(a: Vector, i: Vector) {
+    let result = new Float64Array(i.length);
+    for(let j=0;j<result.length;j++) result[j] = a[i[j]];
+    return result;
+}
 
 export function createSVGElement(tag :string) {
     return document.createElementNS("http://www.w3.org/2000/svg", tag);
 }
 
-/* Dykstra-ish. Hopefully we can cope with a bit of non-convexity. */
-export function dykstra(x :number[], cons: Constraint[], {tol=1e-4, maxIters=100, amount=0.5}={}) {
+/* Dykstra-ish. Hopefully we can cope with a bit of non-convexity, if we approach the solution slowly. */
+export function dykstra(x :Vector, cons: Constraint[], {tol=1e-4, maxIters=100, amount=0.5}={}) {
     x = x.slice();
     
     let y = cons.map((con) => zeros(con.i.length));
@@ -58,7 +65,7 @@ export function dykstra(x :number[], cons: Constraint[], {tol=1e-4, maxIters=100
         updateSize = 0;
         for(let j=0;j<cons.length;j++) {
             cons[j].i.forEach( (index,innerIndex) => { x[index] -= y[j][innerIndex]; });
-            let thisX = cons[j].i.map(index => x[index]);
+            let thisX = vecIndex(x, cons[j].i); //cons[j].i.map(index => x[index]);
             let newY = vecSub(cons[j].project(thisX), thisX);
             newY = vecAdd(vecScale(newY, amount), vecScale(y[j], 1-amount));
             
@@ -85,9 +92,9 @@ export function dykstra(x :number[], cons: Constraint[], {tol=1e-4, maxIters=100
 
 
 export class World {
-    x: number[] = [];
-    v: number[] = [];
-    bounceBuffer: number[] = [];
+    x = new Float64Array(0);
+    v = new Float64Array(0);
+    bounceBuffer = new Float64Array(0);
     objs: Object[] = [];
     cons: Constraint[] = [];
     forces: Force[] = [];
@@ -99,9 +106,18 @@ export class World {
     
     mintX() {
         let i = this.x.length;
-        this.x[i] = 0;
-        this.v[i] = 0;
-        this.bounceBuffer[i] = 0;
+        // TODO: extremely inefficient
+        let x = new Float64Array(i+1);
+        let v = new Float64Array(i+1);
+        let bounceBuffer = new Float64Array(i+1);
+        for(let j=0;j<i;j++) {
+            x[j] = this.x[j];
+            v[j] = this.v[j];
+            bounceBuffer[j] = this.bounceBuffer[j];
+        }
+        this.x = x;
+        this.v = v;
+        this.bounceBuffer = bounceBuffer;
         return i;
     };
     
@@ -141,6 +157,29 @@ export class World {
         this.bounceBuffer = bounce;
         
         this.x = projX;
+    };
+    
+    start() {
+        let dt = 1/60;
+        let next = performance.now()/1000;
+        let world = this;
+        function mainLoop() {
+            //console.log(time);
+            world.step(dt);
+            //world.step(dt/2);
+            world.draw();
+            
+            let time = performance.now()/1000;
+            next += dt;
+            if (next < time) {
+                console.log("slip");
+                next = time;
+            }
+            
+            window.setTimeout(() => window.requestAnimationFrame(mainLoop), 1000*(next-time));
+        }
+        
+        mainLoop();
     };
 };
 
@@ -213,31 +252,27 @@ export class Constraint {
         this.e = e;
     };
     
-    project(x :number[]) { return x; };
+    project(x :Vector) { return x; };
 };
 
 
 export class BallCollision extends Constraint {
     ball1: Ball;
     ball2: Ball;
-    separation: number;
-    push: boolean;
     
-    constructor(world: World, e: number, ball1: Ball, ball2: Ball, separation: number, push=true) {
+    constructor(world: World, e: number, ball1: Ball, ball2: Ball) {
         super(world, e);
         this.ball1 = ball1;
         this.ball2 = ball2;
-        this.separation = separation;
-        this.push = push;
         this.i = [ ...ball1.i, ...ball2.i ];
     };
     
-    project(x :number[]) {
+    project(x: Vector) {
         let offset = [ x[2]-x[0], x[3]-x[1] ];
         let length = Math.sqrt(offset[0]*offset[0]+offset[1]*offset[1]);
-        let constraint = length - this.separation; //this.ball1.radius - this.ball2.radius;
+        let constraint = length - this.ball1.radius - this.ball2.radius;
         if (length <= 0.0) return x; // TODO: fixme
-        if (constraint*(this.push?1:-1) >= 0.0) return x;
+        if (constraint >= 0.0) return x;
         let w1 = constraint/length * this.ball2.mass / (this.ball1.mass + this.ball2.mass); // TODO: check this allocation
         let w2 = constraint/length * this.ball1.mass / (this.ball1.mass + this.ball2.mass);
         // TODO: if length == 0
@@ -246,6 +281,72 @@ export class BallCollision extends Constraint {
             x[1] + w1*offset[1],
             x[2] - w2*offset[0],
             x[3] - w2*offset[1],
+        ];
+    };
+};
+
+
+export class RectCollision extends Constraint {
+    rect1: Rect;
+    rect2: Rect;
+    
+    constructor(world: World, e: number, rect1: Rect, rect2: Rect) {
+        super(world, e);
+        this.rect1 = rect1;
+        this.rect2 = rect2;
+        this.i = [ ...rect1.i, ...rect2.i ];
+    };
+    
+    project(x: Vector) {
+        // Minkowski sum of the two rounded rectangles
+        let halfWidth = (this.rect1.width + this.rect2.width)/2;
+        let halfHeight = (this.rect1.height + this.rect2.height)/2;
+        let radius = this.rect1.radius + this.rect2.radius;
+        
+        let ox = x[2]-x[0], oy = x[3]-x[1];
+        let sx = ox<0?-1:1, sy = oy<0?-1:1;
+        let ax = Math.abs(ox), ay = Math.abs(oy);
+        
+        if (ax >= halfWidth || ay >= halfHeight) return x;
+        
+        let fixX = halfWidth - ax;
+        let fixY = halfHeight - ay;
+        
+        let fix=0, pushAX=0, pushAY=0;
+        if (fixX < fixY) {
+            fix = fixX;
+            pushAX = fixX;
+            pushAY = 0;
+        } else {
+            fix = fixY;
+            pushAX = 0;
+            pushAY = fixY;
+        }
+        
+        // Rounded corner
+        let cx = halfWidth - radius, cy = halfHeight - radius;
+        if (ax > cx && ay > cy) {
+            let length = Math.sqrt( (ax-cx)**2 + (ay-cy)**2 );
+            let fixR = radius - length;
+            if (fixR < 0) return x;
+            if (fixR < fix && length > 0) {
+                //fix = fixR;
+                pushAX = (ax-cx) * (fixR/length);
+                pushAY = (ay-cy) * (fixR/length);
+            }
+        }
+        
+        //This should be achieved by the earlier checks above:
+        //if (fix < 0) return x;
+        
+        let pushX = pushAX * sx, pushY = pushAY * sy;
+        let w1 = this.rect2.mass / (this.rect1.mass + this.rect2.mass);
+        let w2 = this.rect1.mass / (this.rect1.mass + this.rect2.mass);
+        return [
+            x[0] - w1*pushX,
+            x[1] - w1*pushY,
+            x[2] + w2*pushX,
+            x[3] + w2*pushY,
         ];
     };
 };
@@ -264,12 +365,36 @@ export class BallBox extends Constraint {
         this.i = ball.i;
     };
     
-    project(x :number[]) {
+    project(x: Vector) {
         x = x.slice();
         for(let i=0;i<this.i.length;i++) {
             if (x[i] < this.low[i]+this.ball.radius) x[i] = this.low[i] + this.ball.radius;
             if (x[i] > this.high[i]-this.ball.radius) x[i] = this.high[i] - this.ball.radius;
         }
+        return x;
+    };
+};
+
+
+export class RectBox extends Constraint {
+    rect: Rect;
+    low: number[];
+    high: number[];
+    
+    constructor(world: World, e: number, rect: Rect, low: number[], high: number[]) {
+        super(world, e);
+        this.low = low;
+        this.high = high;
+        this.rect = rect;
+        this.i = rect.i;
+    };
+    
+    project(x: Vector) {
+        x = x.slice();
+        if (x[0] < this.low[0]+this.rect.width/2) x[0] = this.low[0] + this.rect.width/2;
+        if (x[0] > this.high[0]-this.rect.width/2) x[0] = this.high[0] - this.rect.width/2;
+        if (x[1] < this.low[1]+this.rect.height/2) x[1] = this.low[1] + this.rect.height/2;
+        if (x[1] > this.high[1]-this.rect.height/2) x[1] = this.high[1] - this.rect.height/2;
         return x;
     };
 };
@@ -282,7 +407,7 @@ export class Force {
         world.forces.push(this);
     };
     
-    impulse(_dt: number, _x: number[], _v: number[]) { return zeros(this.i.length); };
+    impulse(_dt: number, _x: Vector, _v: Vector) { return zeros(this.i.length); };
 };
 
 export class Gravity extends Force {
@@ -294,8 +419,8 @@ export class Gravity extends Force {
         this.i = [ obj.i[1] ];
     };
     
-    impulse(dt: number, _x: number[], _v: number[]) {
-        return [ dt*this.g ];
+    impulse(dt: number, _x: Vector, _v: Vector) {
+        return new Float64Array([ dt*this.g ]);
     };
 };
 
@@ -310,7 +435,7 @@ export class Drag extends Force {
         this.noise = noise;
     }
     
-    impulse(dt: number, _x: number[], v: number[]) {
+    impulse(dt: number, _x: Vector, v: Vector) {
         let imp = vecScale(v, -dt*this.drag);
         if (this.noise > 0) {
             let noise = vecScale(randomNormal2D(), Math.sqrt(dt) * this.noise);
@@ -336,17 +461,17 @@ export class Spring extends Force {
         this.i = [ ...ball1.i, ...ball2.i ];
     };
     
-    impulse(dt: number, x: number[], _v: number[]) {
+    impulse(dt: number, x: Vector, _v: Vector) {
         let offset = [ x[2]-x[0], x[3]-x[1] ];
         let length = Math.sqrt(offset[0]*offset[0]+offset[1]*offset[1]);
         let force = this.k*(this.length - length);
         let w1 = dt * force / length / this.ball1.mass;
         let w2 = dt * force / length / this.ball2.mass;
-        return [
+        return new Float64Array([
             -w1*offset[0],
             -w1*offset[1],
             +w2*offset[0],
             +w2*offset[1],
-        ];
+        ]);
     };
 };
