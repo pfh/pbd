@@ -1,7 +1,7 @@
 
 //import { setupCounter } from './counter.ts'
 
-import { World, Ball, BallCollision, BallBox, BallGravity, Drag, Spring } from './world.ts';
+import { World, Ball, BallCollision, BallBox, Gravity, Drag, Spring } from '../world.ts';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <svg id=plot width=1000 height=500 style="border: solid black 1px;"></svg>
@@ -41,7 +41,7 @@ for(let i=0;i<40;i++) {
     world.v[ball.i[0]] = 0; //(i+1)*1;
     world.x[ball.i[1]] = (i%5)/4*300+100;
     new BallBox(world, e, ball, [0,0], [1000,500]);
-    new BallGravity(world, ball, 200);
+    new Gravity(world, ball, 200);
     new Drag(world, ball, 0.1, 20.0);// * ball.radius / ball.mass);
 }
 
@@ -67,12 +67,12 @@ for(let i=0;i<balls.length;i++) {
 
 world.fixup();
 
-let dt = 1/30;
+let dt = 1/60;
 let next = performance.now()/1000;
 function mainLoop() {
     //console.log(time);
-    world.step(dt/2);
-    world.step(dt/2);
+    world.step(dt);
+    //world.step(dt/2);
     world.draw();
     
     let time = performance.now()/1000;
@@ -85,8 +85,8 @@ function mainLoop() {
     window.setTimeout(() => window.requestAnimationFrame(mainLoop), 1000*(next-time));
 }
 
-window.world = world;
-window.plot = plot;
+(window as any).world = world;
+(window as any).plot = plot;
 
 window.requestAnimationFrame(mainLoop);
 

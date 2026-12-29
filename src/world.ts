@@ -146,23 +146,23 @@ export class World {
 
 export class Object {
     i: number[];
+    mass: number;
     
-    constructor(world: World, n: number) {
+    constructor(world: World, n: number, mass: number) {
         world.objs.push(this);
         this.i = times(n, () => world.mintX());
+        this.mass = mass;
     }
     
-    draw(world: World) { }
+    draw(_world: World) { }
 };
 
 
 export class Ball extends Object {
-    mass: number;
     radius: number;
     
     constructor(world: World, mass: number, radius: number) {
-        super(world, 2);
-        this.mass = mass;
+        super(world, 2, mass);
         this.radius = radius;
     }
     
@@ -172,15 +172,39 @@ export class Ball extends Object {
         el.setAttribute("cy", String(world.x[this.i[1]]));
         el.setAttribute("r", String(this.radius));
         el.setAttribute("fill", "#8888ff");
-        el.setAttribute("stroke", "#000000");
-        el.setAttribute("stroke-width", "1");
+        //el.setAttribute("stroke", "#ffffff");
+        //el.setAttribute("stroke-width", "1");
+        world.svg.appendChild(el);
+    }
+};
+
+export class Rect extends Object {
+    width: number;
+    height: number;
+    radius: number;
+    
+    constructor(world: World, mass: number, width: number, height: number, radius: number) {
+        super(world, 2, mass);
+        this.width = width;
+        this.height = height;
+        this.radius = radius;
+    }
+    
+    draw(world: World) {
+        let el = createSVGElement("rect");
+        el.setAttribute("x", String(world.x[this.i[0]] - this.width/2));
+        el.setAttribute("y", String(world.x[this.i[1]] - this.height/2));
+        el.setAttribute("width", String(this.width));
+        el.setAttribute("height", String(this.height));
+        el.setAttribute("rx", String(this.radius));
+        el.setAttribute("fill", "#8888ff");
         world.svg.appendChild(el);
     }
 };
 
 
 export class Constraint {
-    i: number[];
+    i: number[] = [];
     e: number; // Coefficient of restitution
     
     constructor(world :World, e: number) {
@@ -225,12 +249,13 @@ export class BallCollision extends Constraint {
     };
 };
 
+
 export class BallBox extends Constraint {
     ball: Ball;
-    low: numeric[];
-    high: numeric[];
+    low: number[];
+    high: number[];
     
-    constructor(world: World, e: number, ball: Ball, low: numeric[], high: numberic[]) {
+    constructor(world: World, e: number, ball: Ball, low: number[], high: number[]) {
         super(world, e);
         this.low = low;
         this.high = high;
@@ -250,26 +275,26 @@ export class BallBox extends Constraint {
 
 
 export class Force {
-    i: number[];
+    i: number[] = [];
     
     constructor(world :World) {
         world.forces.push(this);
     };
     
-    impulse(dt: number, x: number[], v: number[]) { return zeros(this.i.length); };
+    impulse(_dt: number, _x: number[], _v: number[]) { return zeros(this.i.length); };
 };
 
-export class BallGravity extends Force {
+export class Gravity extends Force {
     g: number;
     
-    constructor(world: World, ball: Ball, g: number) {
+    constructor(world: World, obj: Object, g: number) {
         super(world);
         this.g = g;
-        this.i = ball.i;
+        this.i = [ obj.i[1] ];
     };
     
-    impulse(dt: number, x: number[], v: number[]) {
-        return [0, dt*this.g];
+    impulse(dt: number, _x: number[], _v: number[]) {
+        return [ dt*this.g ];
     };
 };
 
@@ -284,7 +309,7 @@ export class Drag extends Force {
         this.noise = noise;
     }
     
-    impulse(dt: number, x: number[], v: number[]) {
+    impulse(dt: number, _x: number[], v: number[]) {
         let imp = vecScale(v, -dt*this.drag);
         if (this.noise > 0) {
             let noise = vecScale(randomNormal2D(), Math.sqrt(dt) * this.noise);
@@ -310,12 +335,12 @@ export class Spring extends Force {
         this.i = [ ...ball1.i, ...ball2.i ];
     };
     
-    impulse(dt: number, x: number[], v: number[]) {
+    impulse(dt: number, x: number[], _v: number[]) {
         let offset = [ x[2]-x[0], x[3]-x[1] ];
         let length = Math.sqrt(offset[0]*offset[0]+offset[1]*offset[1]);
         let force = this.k*(this.length - length);
-        let w1 = force / length / this.ball1.mass;
-        let w2 = force / length / this.ball2.mass;
+        let w1 = dt * force / length / this.ball1.mass;
+        let w2 = dt * force / length / this.ball2.mass;
         return [
             -w1*offset[0],
             -w1*offset[1],
