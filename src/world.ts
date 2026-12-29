@@ -47,6 +47,7 @@ export function createSVGElement(tag :string) {
     return document.createElementNS("http://www.w3.org/2000/svg", tag);
 }
 
+/* Dykstra-ish. Hopefully we can cope with a bit of non-convexity. */
 export function dykstra(x :number[], cons: Constraint[], {tol=1e-4, maxIters=100, amount=0.5}={}) {
     x = x.slice();
     

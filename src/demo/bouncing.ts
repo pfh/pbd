@@ -1,7 +1,7 @@
 
 //import { setupCounter } from './counter.ts'
 
-import { World, Ball, BallCollision, BallBox, Gravity, Drag, Spring } from '../world.ts';
+import { World, Ball, BallCollision, BallBox, Gravity, Drag } from '../world.ts';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <svg id=plot width=1000 height=500 style="border: solid black 1px;"></svg>
@@ -53,13 +53,13 @@ for(let i=0;i<balls.length;i++) {
 
 for(let i=0;i<balls.length;i++) {
     //new Spring(world, balls[i], balls[i+1], 10.0*(balls[i].mass+balls[i+1].mass));//, (balls[i].radius+balls[i+1].radius)*1.5);
-    let j = (i+1)%balls.length;
+    //let j = (i+1)%balls.length;
     //new BallCollision(world, e, balls[i], balls[j], balls[i].radius+balls[j].radius, false);
 }
 
 for(let i=0;i<balls.length;i++) {
     //let j = (i+1)%balls.length;
-    let k = (i+2)%balls.length;
+    //let k = (i+2)%balls.length;
      //new Spring(world, balls[i], balls[i+2], 10.0*(balls[i].mass+balls[i+2].mass), (balls[i].radius+balls[i+1].radius*2+balls[i+2].radius)*1.5);
     //new Spring(world, balls[i], balls[k], -2*(balls[i].mass+balls[k].mass));
      //new BallCollision(world, e, balls[i], balls[i+2], balls[i].radius+balls[i+1].radius*2+balls[i+2].radius);
