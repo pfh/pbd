@@ -54,8 +54,12 @@ export function createSVGElement(tag :string) {
     return document.createElementNS("http://www.w3.org/2000/svg", tag);
 }
 
-/* Dykstra-ish. Hopefully we can cope with a bit of non-convexity, if we approach the solution slowly. */
-export function dykstra(x :Vector, cons: Constraint[], {tol=1e-4, maxIters=100, amount=0.5}={}) {
+/* Dykstra-ish. Hopefully we can cope with a bit of non-convexity, if we approach the solution slowly. 
+   amount=1 similar to true projection
+   amount=0 similar to just iterated projection
+   More iterations for any amount>0 should also take as towards the true projection.
+*/
+export function dykstra(x :Vector, cons: Constraint[], {tol=0, maxIters=10, amount=0.25}={}) {
     x = x.slice();
     
     let y = cons.map((con) => zeros(con.i.length));
@@ -64,7 +68,7 @@ export function dykstra(x :Vector, cons: Constraint[], {tol=1e-4, maxIters=100, 
     while(true) {
         updateSize = 0;
         for(let j=0;j<cons.length;j++) {
-            cons[j].i.forEach( (index,innerIndex) => { x[index] -= y[j][innerIndex]; });
+            /*cons[j].i.forEach( (index,innerIndex) => { x[index] -= y[j][innerIndex]; });
             let thisX = vecIndex(x, cons[j].i); //cons[j].i.map(index => x[index]);
             let newY = vecSub(cons[j].project(thisX), thisX);
             newY = vecAdd(vecScale(newY, amount), vecScale(y[j], 1-amount));
@@ -73,7 +77,17 @@ export function dykstra(x :Vector, cons: Constraint[], {tol=1e-4, maxIters=100, 
             updateSize += vecDot(step,step);
             
             y[j] = newY;
-            cons[j].i.forEach( (index,innerIndex) => { x[index] += y[j][innerIndex]; });
+            cons[j].i.forEach( (index,innerIndex) => { x[index] += y[j][innerIndex]; });*/
+            
+            let thisX = vecSub(vecIndex(x, cons[j].i), vecScale(y[j], amount));
+            let newY = vecSub(cons[j].project(thisX), thisX);
+            newY = vecAdd(newY, vecScale(y[j], 1-amount));
+            
+            let step = vecSub(newY,y[j]);
+            updateSize += vecDot(step,step);
+            
+            cons[j].i.forEach( (index,innerIndex) => { x[index] += newY[innerIndex] - y[j][innerIndex]; });
+            y[j] = newY;
         }
         
         iters++;
@@ -92,16 +106,19 @@ export function dykstra(x :Vector, cons: Constraint[], {tol=1e-4, maxIters=100, 
 
 
 export class World {
-    x = new Float64Array(0);
-    v = new Float64Array(0);
-    bounceBuffer = new Float64Array(0);
+    x: Vector = zeros(0);
+    v: Vector = zeros(0);
+    bounceBuffer = zeros(0);
     objs: Object[] = [];
     cons: Constraint[] = [];
     forces: Force[] = [];
     svg: SVGSVGElement;
+    div: HTMLElement;
+    running: boolean = false;
     
-    constructor(svg: SVGSVGElement) {
+    constructor(svg: SVGSVGElement, div: HTMLElement) {
         this.svg = svg;
+        this.div = div;
     }
     
     mintX() {
@@ -129,7 +146,7 @@ export class World {
     };
     
     fixup() {
-        this.x = dykstra(this.x, this.cons, {tol:0, maxIters:1000}).x;
+        this.x = dykstra(this.x, this.cons, {tol:0, maxIters:2000, amount:0.01}).x;
     };
     
     step(dt: number) {
@@ -159,24 +176,42 @@ export class World {
         this.x = projX;
     };
     
+    stop() {
+        this.running = false;
+    }
+    
     start() {
+        if (this.running) return;
+        this.running = true;
+        
         let dt = 1/60;
         let next = performance.now()/1000;
         let world = this;
+        
+        let frames = 0, simTime = 0, drawTime = 0;
         function mainLoop() {
+            if (!world.running) return;
+            
+            let t1 = performance.now()/1000;
             //console.log(time);
             world.step(dt);
+            let t2 = performance.now()/1000;
             //world.step(dt/2);
             world.draw();
+            let t3 = performance.now()/1000;
             
-            let time = performance.now()/1000;
             next += dt;
-            if (next < time) {
-                console.log("slip");
-                next = time;
+            if (next < t3) {
+                //console.log("slip");
+                next = t3;
             }
             
-            window.setTimeout(() => window.requestAnimationFrame(mainLoop), 1000*(next-time));
+            frames += 1;
+            simTime += t2-t1;
+            drawTime += t3-t2;
+            world.div.innerText = `Simulation time ${Math.round(simTime/frames/dt*100)}%, draw time ${Math.round(drawTime/frames/dt*100)}%`;
+            
+            window.setTimeout(() => window.requestAnimationFrame(mainLoop), 1000*(next-t3));
         }
         
         mainLoop();
@@ -222,12 +257,14 @@ export class Rect extends Object {
     width: number;
     height: number;
     radius: number;
+    text: SVGElement | null;
     
-    constructor(world: World, mass: number, width: number, height: number, radius: number) {
+    constructor(world: World, mass: number, width: number, height: number, radius: number, text:SVGElement|null=null) {
         super(world, 2, mass);
         this.width = width;
         this.height = height;
         this.radius = radius;
+        this.text = text;
     }
     
     draw(world: World) {
@@ -238,7 +275,16 @@ export class Rect extends Object {
         el.setAttribute("height", String(this.height));
         el.setAttribute("rx", String(this.radius));
         el.setAttribute("fill", "#8888ff");
+        el.setAttribute("stroke", "#ffffff");
+        el.setAttribute("stroke-width", "1");
         world.svg.appendChild(el);
+        
+        // TODO: It is a bit weird to be just re-using this element.
+        if (this.text !== null) {
+            this.text.setAttribute("x", String(world.x[this.i[0]]));
+            this.text.setAttribute("y", String(world.x[this.i[1]]));
+            world.svg.appendChild(this.text);
+        }
     }
 };
 
@@ -473,5 +519,29 @@ export class Spring extends Force {
             +w2*offset[0],
             +w2*offset[1],
         ]);
+    };
+};
+
+export class FixedSpring extends Force {
+    obj: Object;
+    point: Vector;
+    k: number;
+    length: number;
+    
+    constructor(world: World, obj: Object, point: Vector, k: number, length: number=0) {
+        super(world);
+        this.obj = obj;
+        this.point = point;
+        this.k = k;
+        this.length = length;
+        this.i = [ ...obj.i ];
+    };
+    
+    impulse(dt: number, x: Vector, _v: Vector) {
+        let offset = vecSub(x, this.point);
+        let length = Math.sqrt(offset[0]*offset[0]+offset[1]*offset[1]);
+        let force = this.k*(this.length - length);
+        if (length <= 0) return zeros(x.length);
+        return vecScale(offset, force / length / this.obj.mass);
     };
 };

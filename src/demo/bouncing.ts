@@ -3,11 +3,13 @@ import { World, Ball, BallCollision, BallBox, Gravity, Drag } from '../world.ts'
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <svg id=plot width=1000 height=500 style="border: solid black 1px;"></svg>
+<div id=div></div>
 `;
 
 let plot = document.querySelector<SVGSVGElement>('#plot')!;
+let div = document.querySelector<HTMLElement>('#div')!;
 
-let world = new World(plot);
+let world = new World(plot, div);
 
 /*
 let ball1 = new Ball(world, 4, 80);
@@ -65,26 +67,5 @@ for(let i=0;i<balls.length;i++) {
 
 world.fixup();
 
-let dt = 1/60;
-let next = performance.now()/1000;
-function mainLoop() {
-    //console.log(time);
-    world.step(dt);
-    //world.step(dt/2);
-    world.draw();
-    
-    let time = performance.now()/1000;
-    next += dt;
-    if (next < time) {
-        console.log("slip");
-        next = time;
-    }
-    
-    window.setTimeout(() => window.requestAnimationFrame(mainLoop), 1000*(next-time));
-}
-
-(window as any).world = world;
-(window as any).plot = plot;
-
-window.requestAnimationFrame(mainLoop);
+world.start();
 
