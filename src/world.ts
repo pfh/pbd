@@ -1,13 +1,28 @@
 
-type Vector = Float64Array<ArrayBufferLike> | number[];
+export type Vector = Float64Array | number[];
 
 // https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform#JavaScript
-function randomNormal2D() {
+export function randomNormal2D() {
     let theta  = 2 * Math.PI * Math.random();
     let R   = Math.sqrt(-2 * Math.log(1-Math.random()));
     let x   = R * Math.cos(theta);
     let y   = R * Math.sin(theta);
     return [ x, y ];
+}
+
+export function shuffled(array: any[]) {
+    array = array.slice();
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+}
+
+export function range(n: number) {
+    let result = new Float64Array(n);
+    for(let i=0;i<n;i++) result[i] = i;
+    return result;
 }
 
 export function times(n: number, func: Function, ...args: any[]) {
@@ -59,8 +74,11 @@ export function createSVGElement(tag :string) {
    amount=0 similar to just iterated projection
    More iterations for any amount>0 should also take as towards the true projection.
 */
-export function dykstra(x :Vector, cons: Constraint[], {tol=0, maxIters=10, amount=0.25}={}) {
+export function dykstra(x :Vector, cons: Constraint[], {tol=0, maxIters=10, amount=0.5}={}) {
     x = x.slice();
+    
+    //Removes a tendency to spin in "World", but adds a shimmer.
+    cons = shuffled(cons); 
     
     let y = cons.map((con) => zeros(con.i.length));
     
@@ -68,17 +86,6 @@ export function dykstra(x :Vector, cons: Constraint[], {tol=0, maxIters=10, amou
     while(true) {
         updateSize = 0;
         for(let j=0;j<cons.length;j++) {
-            /*cons[j].i.forEach( (index,innerIndex) => { x[index] -= y[j][innerIndex]; });
-            let thisX = vecIndex(x, cons[j].i); //cons[j].i.map(index => x[index]);
-            let newY = vecSub(cons[j].project(thisX), thisX);
-            newY = vecAdd(vecScale(newY, amount), vecScale(y[j], 1-amount));
-            
-            let step = vecSub(newY,y[j]);
-            updateSize += vecDot(step,step);
-            
-            y[j] = newY;
-            cons[j].i.forEach( (index,innerIndex) => { x[index] += y[j][innerIndex]; });*/
-            
             let thisX = vecSub(vecIndex(x, cons[j].i), vecScale(y[j], amount));
             let newY = vecSub(cons[j].project(thisX), thisX);
             newY = vecAdd(newY, vecScale(y[j], 1-amount));
@@ -140,6 +147,9 @@ export class World {
     
     draw() {
         this.svg.replaceChildren();
+        for(let item of this.cons) {
+            item.draw(this);
+        }
         for(let item of this.objs) {
             item.draw(this);
         }
@@ -307,32 +317,38 @@ export class Constraint {
     i: number[] = [];
     e: number; // Coefficient of restitution
     
-    constructor(world :World, e: number) {
+    constructor(world: World, e: number) {
         world.cons.push(this);
         this.e = e;
     };
     
     project(x :Vector) { return x; };
+    
+    draw(_world: World) { };
 };
 
 
 export class BallCollision extends Constraint {
     ball1: Ball;
     ball2: Ball;
+    extraLength: number;
+    equality: boolean;
     
-    constructor(world: World, e: number, ball1: Ball, ball2: Ball) {
+    constructor(world: World, e: number, ball1: Ball, ball2: Ball, extraLength=0, equality=false) {
         super(world, e);
         this.ball1 = ball1;
         this.ball2 = ball2;
+        this.extraLength = extraLength;
+        this.equality = equality;
         this.i = [ ...ball1.i, ...ball2.i ];
     };
     
     project(x: Vector) {
         let offset = [ x[2]-x[0], x[3]-x[1] ];
         let length = Math.sqrt(offset[0]*offset[0]+offset[1]*offset[1]);
-        let constraint = length - this.ball1.radius - this.ball2.radius;
+        let constraint = length - (this.extraLength + this.ball1.radius + this.ball2.radius);
         if (length <= 0.0) return x; // TODO: fixme
-        if (constraint >= 0.0) return x;
+        if (!this.equality && constraint >= 0.0) return x;
         let w1 = constraint/length * this.ball2.mass / (this.ball1.mass + this.ball2.mass); // TODO: check this allocation
         let w2 = constraint/length * this.ball1.mass / (this.ball1.mass + this.ball2.mass);
         // TODO: if length == 0
@@ -342,6 +358,42 @@ export class BallCollision extends Constraint {
             x[2] - w2*offset[0],
             x[3] - w2*offset[1],
         ];
+    };
+};
+
+export class FixedDistance extends Constraint {
+    obj: Object;
+    point: Vector;
+    length: number;
+    equality: boolean;
+    
+    constructor(world: World, e: number, obj: Object, point: Vector, length: number, equality=false) {
+        super(world, e);
+        this.obj = obj;
+        this.point = point;
+        this.length = length;
+        this.equality = equality;
+        this.i = [ ...obj.i ];
+    };
+    
+    project(x: Vector) {
+        let offset = [ x[0]-this.point[0], x[1]-this.point[1] ];
+        let length = Math.sqrt(offset[0]*offset[0]+offset[1]*offset[1]);
+        let constraint = length - this.length;
+        if (length <= 0.0) return x; // TODO: fixme
+        if (!this.equality && constraint <= 0.0) return x;
+        let w = constraint/length;
+        return [ x[0] - w*offset[0], x[1] - w*offset[1] ];
+    };
+    
+    draw(world: World) {
+        let el = createSVGElement("line");
+        el.setAttribute("x1", String(world.x[this.i[0]]));
+        el.setAttribute("y1", String(world.x[this.i[1]]));
+        el.setAttribute("x2", String(this.point[0]));
+        el.setAttribute("y2", String(this.point[1]));
+        el.setAttribute("stroke", "#000000");
+        world.svg.appendChild(el);
     };
 };
 

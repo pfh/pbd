@@ -1,5 +1,5 @@
 
-import { World, Rect, RectBox, RectCollision, Gravity, Drag, FixedSpring, createSVGElement } from '../world.ts';
+import { World, Rect, RectCollision, Drag, FixedSpring, createSVGElement } from '../world.ts';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <svg id=plot width=1000 height=500 style="border: solid black 1px;"></svg>
@@ -64,7 +64,7 @@ function doit() {
     existingWorld = world;
     
     let text = textarea.value.toLowerCase().split(/[^\w-']/);
-    let counts = { }, total = 0;
+    let counts: {[word:string]:number} = { }, total = 0;
     for(let word of text) {
         if (word.length <= 0) continue;
         counts[word] = (counts[word]??0) + 1;
