@@ -183,35 +183,49 @@ export class World {
     start() {
         if (this.running) return;
         this.running = true;
+        this.draw();
         
-        let dt = 1/60;
+        // Browser could be providing frames slower than simulation frame rate.
+        let dt = 1/60, maxStepsPerFrame = 6;
         let next = performance.now()/1000;
         let world = this;
         
-        let frames = 0, simTime = 0, drawTime = 0;
+        let nSteps = 0, nDraws = 0, delays = 0, simTime = 0, drawTime = 0;
         function mainLoop() {
             if (!world.running) return;
             
             let t1 = performance.now()/1000;
-            //console.log(time);
-            world.step(dt);
-            let t2 = performance.now()/1000;
-            //world.step(dt/2);
-            world.draw();
-            let t3 = performance.now()/1000;
+            let t2 = t1, t3 = t1;
+            let nStepsThisFrame = 0;
             
-            next += dt;
-            if (next < t3) {
-                //console.log("slip");
-                next = t3;
+            while(t1 >= next && nStepsThisFrame < maxStepsPerFrame) {
+                world.step(dt);
+                t3 = performance.now()/1000;
+                nSteps += 1;
+                nStepsThisFrame += 1;
+                simTime += t3-t2;
+                next += dt;
+                t2 = t3;
             }
             
-            frames += 1;
-            simTime += t2-t1;
-            drawTime += t3-t2;
-            world.div.innerText = `Simulation time ${Math.round(simTime/frames/dt*100)}%, draw time ${Math.round(drawTime/frames/dt*100)}%`;
+            if (nStepsThisFrame) {
+                world.draw();
+                nDraws += 1;
+            }
             
-            window.setTimeout(() => window.requestAnimationFrame(mainLoop), 1000*(next-t3));
+            let t4 = performance.now()/1000;
+            drawTime += t4-t3;
+            
+            if (next < t4) {
+                delays += 1;
+                next = t4;
+            }
+            
+            world.div.innerText = `Simulation step time ${Math.round(simTime/nSteps/dt*100)}%, frame draw time ${Math.round(drawTime/nSteps/dt*100)}%, ${Math.round(nSteps/nDraws*10)/10} steps per frame, ${delays} delayed steps`;
+            
+            window.requestAnimationFrame(mainLoop);
+            //window.setTimeout(() => window.requestAnimationFrame(mainLoop), 1000*(next-t3)/2); //TODO is this sensible?
+            //window.setTimeout(mainLoop, 1000*(next-t3));
         }
         
         mainLoop();
@@ -542,6 +556,6 @@ export class FixedSpring extends Force {
         let length = Math.sqrt(offset[0]*offset[0]+offset[1]*offset[1]);
         let force = this.k*(this.length - length);
         if (length <= 0) return zeros(x.length);
-        return vecScale(offset, force / length / this.obj.mass);
+        return vecScale(offset, dt * force / length / this.obj.mass);
     };
 };

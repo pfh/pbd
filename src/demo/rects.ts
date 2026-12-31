@@ -92,14 +92,14 @@ function doit() {
         let area = w*h + Math.PI*r*r - 4*r*r;
         let rect = new Rect(world, area, w,h,r, el);
         world.x[rect.i[0]] = 500 + (Math.random()-0.5)*5000;
-        world.x[rect.i[1]] = 250 + (Math.random()-0.5)*2500;
+        world.x[rect.i[1]] = 250 + (Math.random()-0.5)*5000;
         rects.push(rect);
     }
 
     for(let rect of rects) {
         //new RectBox(world, e, rect, [0,0], [1000,500]);
         //new Gravity(world, rect, 10);
-        new FixedSpring(world, rect, [500,250], 0.005 * rect.mass, 0);
+        new FixedSpring(world, rect, [500,250], 0.3 * rect.mass, 0);
         new Drag(world, rect, 0.5, 0);
     }
 
