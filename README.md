@@ -7,7 +7,7 @@ This code is very far from being optimized or polished!
 
 For information about Position Based Dynamics, see [Matthias Müller's site](https://matthias-research.github.io/pages/).
 
-My implementation of PBD may differ from others, due both to confusion on my part and some novel features. Usually PBD gives some constraints a level of softness that makes them behave like springs. I am here concerned just with hard constraints. I am also adding two novel things to PBD:
+My implementation of PBD may differ from others, due both to confusion on my part and some novel features. Usually PBD gives some constraints a level of softness that makes them behave like springs. Here I am just using hard constraints. I am also adding two novel things to PBD:
 
 * Rather than simply iterating over all constraints, I use a modified/abused version of Dykstra's Projection Algorithm. This tries to ensure at each simulation step the world is restored not just to a valid state but the *nearest* valid state.
 
