@@ -55,3 +55,4 @@ See my [langevitour](https://logarithmic.net/langevitour/) package for an exampl
 
 A projection algorithm is closely related to a distance function -- you just need to calculate the gradient of the squared distance. Thus, work on signed distance functions in computer graphics may be transferable.
 
+See also [cola.js](https://marvl.infotech.monash.edu/webcola/).
