@@ -73,6 +73,15 @@ export function createSVGElement(tag :string) {
     return document.createElementNS("http://www.w3.org/2000/svg", tag);
 }
 
+export function locateEventInElement(event: MouseEvent, el: Element) {
+    let rect = el.getBoundingClientRect();
+    // TODO: May need scaling correction, as in langevitour
+    return asVector([
+        event.x - rect.left,
+        event.y - rect.top 
+    ]);
+}
+
 /* Dykstra-ish. Hopefully we can cope with a bit of non-convexity, if we approach the solution slowly. 
    amount=1 similar to true projection
    amount=0 similar to just iterated projection
@@ -140,9 +149,48 @@ export class World {
     div: HTMLElement;
     running: boolean = false;
     
+    mouseDown: boolean = false;
+    selected: Object | null = null;
+    selectedOffset: Vector = zeros(2);
+    
+    
     constructor(svg: SVGSVGElement, div: HTMLElement) {
         this.svg = svg;
         this.div = div;
+        
+        let doSelect = (e: MouseEvent) => {
+            let pos = locateEventInElement(e, this.svg);
+            this.selected = null;
+            for(let obj of this.objs) {
+                if (obj.contains(this, pos))
+                    this.selected = obj;
+            }
+            if (this.selected !== null) {
+                this.selectedOffset = vecSub(pos, [ this.x[this.selected.i[0]], this.x[this.selected.i[1]] ]);
+            }
+        }
+        
+        svg.addEventListener("mousedown", (e) => {
+            if (e.buttons != 1) return;
+            this.mouseDown = true;
+            doSelect(e);
+        });
+        
+        svg.addEventListener("mouseup", (_e) => { this.mouseDown = false; });
+        svg.addEventListener("mouseleave", (_e) => { this.mouseDown = false; });
+        
+        svg.addEventListener("mousemove", (e) => {
+            if (!this.mouseDown) return;
+            if (this.selected === null) doSelect(e);
+            if (this.selected === null) return;
+            let newPos = vecSub(locateEventInElement(e, this.svg), this.selectedOffset);
+            this.x[this.selected.i[0]] = newPos[0];
+            this.x[this.selected.i[1]] = newPos[1];
+            this.v[this.selected.i[0]] = 0;
+            this.v[this.selected.i[1]] = 0;
+            this.x = dykstra(this.x, this.cons, {nIters:100}).x;
+            this.draw();
+        });
     }
     
     mintX() {
@@ -221,6 +269,12 @@ export class World {
         function mainLoop() {
             if (!world.running) return;
             
+            if (world.mouseDown) {
+                next = performance.now()/1000;
+                window.requestAnimationFrame(mainLoop);
+                return;
+            }
+            
             let t1 = performance.now()/1000;
             let t2 = t1, t3 = t1;
             let nStepsThisFrame = 0;
@@ -271,6 +325,8 @@ export class Object {
     }
     
     draw(_world: World) { }
+    
+    contains(_world: World, _point: Vector) { return false; }
 };
 
 
@@ -293,6 +349,12 @@ export class Ball extends Object {
         //el.setAttribute("stroke", "#ffffff");
         //el.setAttribute("stroke-width", "1");
         world.svg.appendChild(el);
+    }
+    
+    contains(world: World, point: Vector) { 
+        let pos = asVector([ world.x[this.i[0]], world.x[this.i[1]] ]);
+        let offset = vecSub(point, pos);
+        return vecDot(offset,offset) <= this.radius*this.radius;
     }
 };
 
@@ -328,6 +390,17 @@ export class Rect extends Object {
             this.text.setAttribute("y", String(world.x[this.i[1]]));
             world.svg.appendChild(this.text);
         }
+    }
+
+    contains(world: World, point: Vector) { 
+        let pos = asVector([ world.x[this.i[0]], world.x[this.i[1]] ]);
+        let offset = vecSub(point, pos);
+        let ax = Math.abs(offset[0]), ay = Math.abs(offset[1]);
+        if (ax > this.width/2 || ay > this.height/2) return false;
+        let cx = this.width/2 - this.radius, cy = this.height/2 - this.radius;
+        if (ax <= cx || ay <= cy) return true;
+        let length = Math.sqrt( (ax-cx)**2 + (ay-cy)**2 );
+        return length <= this.radius;
     }
 };
 

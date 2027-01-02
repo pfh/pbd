@@ -79,7 +79,7 @@ function doit() {
         el.textContent = word;
         el.setAttribute("text-anchor", "middle");
         el.setAttribute("dominant-baseline", "middle");
-        el.setAttribute("style", `font-size: ${Math.sqrt(counts[word]/total)*1000}%`);
+        el.setAttribute("style", `font-size: ${Math.sqrt(counts[word]/total)*1000}%; pointer-events: none`);
         plot.appendChild(el);
         let bbox = el.getBBox();
         let w = bbox.width + bbox.height/2;
