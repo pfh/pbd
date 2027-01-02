@@ -38,6 +38,19 @@ Dykstra's Projection Algorithm assumes constraints are convex. I am using it wit
 A nice thing about Dykstra's algorithm is that it tracks the portion of the correction applied in the projection due to each constraint. Thus it is easy to provide each constraint with its own coefficient of restitution (bounciness).
 
 
+## Langevin Dynamics and sampling
+
+One thing I am experimenting with here is systems with Langevin Dynamics. These are systems with a constant input of noise into the velocities plus a drag force on velocities. They're interesting because they sample from a distribution, if force is set to be the gradient of a log probability function. 
+
+Some possibilities are:
+
+* Just with constraints, with a coefficient of restitution of 1, uniformly exploring valid parameter sets. (I think?)
+* With a force derived from a probability distribution of interest, an animated sample from that distribution.
+* With a force derived from a Bayesian posterior distribution, an animated sample of possible models for a dataset.
+
+See my [langevitour](https://logarithmic.net/langevitour/) package for an example of this in action.
+
+
 ## Further notes
 
 A projection algorithm is closely related to a distance function -- you just need to calculate the gradient of the squared distance. Thus, work on signed distance functions in computer graphics may be transferable.
