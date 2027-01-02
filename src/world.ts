@@ -87,7 +87,7 @@ export function locateEventInElement(event: MouseEvent, el: Element) {
    amount=0 similar to just iterated projection
    More iterations for any amount>0 should also take as towards the true projection.
 */
-export function dykstra(x :Vector, cons: Constraint[], {nIters=10, amount=0.25}={}) {
+export function dykstra(x :Vector, cons: Constraint[], {tol=0, nIters=10, amount=0.25}={}) {
     x = x.slice();
     
     //Removes a tendency to spin in "World", but adds a shimmer.
@@ -96,6 +96,7 @@ export function dykstra(x :Vector, cons: Constraint[], {nIters=10, amount=0.25}=
     //let y = cons.map((con) => zeros(con.i.length));
     let y = Array(cons.length);
     
+    let tolSq = tol*tol;
     let iters=0, updateSize=0;
     while(true) {
         updateSize = 0;
@@ -110,20 +111,20 @@ export function dykstra(x :Vector, cons: Constraint[], {nIters=10, amount=0.25}=
             let newY = vecSub(proj, thisX);
             newY = vecAdd(newY, vecScale(y[j], 1-amount));
             
-            //let step = vecSub(newY,y[j]);
-            //updateSize += vecDot(step,step);
-            
-            if (haveY)
+            if (haveY) {
                 cons[j].i.forEach( (index,innerIndex) => { x[index] += newY[innerIndex] - y[j][innerIndex]; });
-            else
+                let step = vecSub(newY,y[j]);
+                updateSize += vecDot(step,step);
+            } else {
                 cons[j].i.forEach( (index,innerIndex) => { x[index] += newY[innerIndex]; });
-
+                updateSize += vecDot(newY, newY);
+            }
+            
             y[j] = newY;
         }
         
         iters++;
-        //if (iters >= maxIters || updateSize <= tol) break;
-        if (iters >= nIters) break;
+        if (iters >= nIters || updateSize <= tolSq) break;
     }
     
     let bounce = zeros(x.length);
@@ -150,6 +151,7 @@ export class World {
     running: boolean = false;
     
     mouseDown: boolean = false;
+    mousePos: Vector = zeros(2);
     selected: Object | null = null;
     selectedOffset: Vector = zeros(2);
     
@@ -158,22 +160,22 @@ export class World {
         this.svg = svg;
         this.div = div;
         
-        let doSelect = (e: MouseEvent) => {
-            let pos = locateEventInElement(e, this.svg);
+        let doSelect = () => {
             this.selected = null;
             for(let obj of this.objs) {
-                if (obj.contains(this, pos))
+                if (obj.contains(this, this.mousePos))
                     this.selected = obj;
             }
             if (this.selected !== null) {
-                this.selectedOffset = vecSub(pos, [ this.x[this.selected.i[0]], this.x[this.selected.i[1]] ]);
+                this.selectedOffset = vecSub(this.mousePos, [ this.x[this.selected.i[0]], this.x[this.selected.i[1]] ]);
             }
         }
         
         svg.addEventListener("mousedown", (e) => {
             if (e.buttons != 1) return;
             this.mouseDown = true;
-            doSelect(e);
+            this.mousePos = locateEventInElement(e, this.svg);
+            doSelect();
         });
         
         svg.addEventListener("mouseup", (_e) => { this.mouseDown = false; });
@@ -181,15 +183,8 @@ export class World {
         
         svg.addEventListener("mousemove", (e) => {
             if (!this.mouseDown) return;
-            if (this.selected === null) doSelect(e);
-            if (this.selected === null) return;
-            let newPos = vecSub(locateEventInElement(e, this.svg), this.selectedOffset);
-            this.x[this.selected.i[0]] = newPos[0];
-            this.x[this.selected.i[1]] = newPos[1];
-            this.v[this.selected.i[0]] = 0;
-            this.v[this.selected.i[1]] = 0;
-            this.x = dykstra(this.x, this.cons, {nIters:100}).x;
-            this.draw();
+            this.mousePos = locateEventInElement(e, this.svg);
+            if (this.selected === null) doSelect();
         });
     }
     
@@ -221,7 +216,7 @@ export class World {
     };
     
     fixup() {
-        this.x = dykstra(this.x, this.cons, {nIters:2000, amount:0.01}).x;
+        this.x = dykstra(this.x, this.cons, {nIters:2000}).x;
     };
     
     step(dt: number) {
@@ -270,6 +265,16 @@ export class World {
             if (!world.running) return;
             
             if (world.mouseDown) {
+                if (world.selected !== null) {
+                    let newPos = vecSub(world.mousePos, world.selectedOffset);
+                    world.x[world.selected.i[0]] = newPos[0];
+                    world.x[world.selected.i[1]] = newPos[1];
+                    world.x = dykstra(world.x, world.cons).x;
+                    world.v[world.selected.i[0]] = 0;
+                    world.v[world.selected.i[1]] = 0;
+                    world.draw();
+                }
+                
                 next = performance.now()/1000;
                 window.requestAnimationFrame(mainLoop);
                 return;

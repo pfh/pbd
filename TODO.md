@@ -2,7 +2,7 @@
 
 * Switch to storing inverse masses, as Müller does.
 
-* Claude mentioned the existence of [XPBD](https://matthias-research.github.io/pages/publications/XPBD.pdf) for, eg, springs. This also seems to indicate PBD is being used rather imprecisely for elastic constraints. Not what I am going for here. Dykstra's algorithm may be similar to [XPBD], as XPBD also tracks the contribution of each constraint?
+* Claude mentioned the existence of [XPBD](https://matthias-research.github.io/pages/publications/XPBD.pdf) for, eg, springs. This also seems to indicate PBD is being used rather imprecisely for elastic constraints. Not what I am going for here. Dykstra's algorithm may be similar to XPBD, as XPBD also tracks the contribution of each constraint?
 
 
 # Notes on building

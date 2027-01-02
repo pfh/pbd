@@ -18,7 +18,7 @@ My implementation of PBD may differ from others, due both to confusion on my par
 
 A physical constraint can be represented by a projection function. Given a query vector, a projection function finds the closest vector within a valid set in terms of Euclidean distance.
 
-Some constraints implemented into this repo:
+Some constraints implemented in this repo:
 
 * Ensuring two balls do not overlap.
 * Ensuring two balls are exactly touching.
@@ -31,7 +31,7 @@ To use this in physical systems where objects have masses, one way of looking at
 
 ### Further notes
 
-A projection algorithm is closely related to a distance function -- you just need to calculate the gradient of the squared distance. Thus, work on signed distance functions in computer graphics may be transferable.
+Projection functions are closely related to distance functions -- you just need to calculate the gradient of the squared distance. Thus, work on signed distance functions in computer graphics may be transferable.
 
 For rectangle non-overlap, see also [cola.js](https://marvl.infotech.monash.edu/webcola/).
 
