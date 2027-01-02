@@ -1,13 +1,20 @@
 
-import { World, Ball, BallCollision, BallBox, Gravity, Drag } from '../world.ts';
+import { World, Ball, BallCollision, BallBox, Gravity, HotDrag } from '../world.ts';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <svg id=plot width=1000 height=500 style="border: solid black 1px;"></svg>
 <div id=div></div>
+
+<p>
+    Gravity <input type=range id=gravity min=0 max=5 step=0.01 value=1 />
+    &nbsp; Heat <input type=range id=heat min=0 max=5 step=0.01 value=1 />
+</p>
 `;
 
 let plot = document.querySelector<SVGSVGElement>('#plot')!;
 let div = document.querySelector<HTMLElement>('#div')!;
+let gravityInput = document.querySelector<HTMLInputElement>('#gravity')!;
+let heatInput = document.querySelector<HTMLInputElement>('#heat')!;
 
 let world = new World(plot, div);
 
@@ -30,19 +37,19 @@ new Drag(world, ball1, 0.1);
 new Drag(world, ball2, 0.1);
 */
 
-let e = 1;
+let e = 0.8;
 
-let balls = [ ];
-for(let i=0;i<50;i++) {
-    let r = 15 * (2+Math.sin(Math.PI*6*i/40)); //(i+4)*1.5;
+let balls = [ ], gravities: Gravity[] = [ ], drags: HotDrag[] = [ ];
+for(let i=0;i<60;i++) {
+    let r = 15 * (1.5+Math.sin(Math.PI*6*i/40)); //(i+4)*1.5;
     let ball = new Ball(world, r*r, r); //!!!
     balls.push(ball);
     world.x[ball.i[0]] = (i+1)*15+20;
     world.v[ball.i[0]] = 0; //(i+1)*1;
     world.x[ball.i[1]] = (i%5)/4*300+100;
     new BallBox(world, e, ball, [0,0], [1000,500]);
-    new Gravity(world, ball, 200);
-    new Drag(world, ball, 0.1, 20.0);// * ball.radius / ball.mass);
+    gravities.push( new Gravity(world, ball, 0) );
+    drags.push(new HotDrag(world, ball, 0, 0) );// * ball.radius / ball.mass);
 }
 
 for(let i=0;i<balls.length;i++) {
@@ -64,6 +71,21 @@ for(let i=0;i<balls.length;i++) {
     //new Spring(world, balls[i], balls[k], -2*(balls[i].mass+balls[k].mass));
      //new BallCollision(world, e, balls[i], balls[i+2], balls[i].radius+balls[i+1].radius*2+balls[i+2].radius);
 }
+
+function update() {
+    let g = Number(gravityInput.value) * 150;
+    for(let force of gravities)
+        force.g = g;
+
+    let noise = Number(heatInput.value) * 60;
+    for(let force of drags)
+        force.noise = noise;
+}
+
+gravityInput.addEventListener("change", update);
+heatInput.addEventListener("change", update);
+
+update();
 
 world.fixup();
 

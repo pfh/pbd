@@ -4,3 +4,7 @@ body {
     margin: 50px;
 }
 
+input {
+    vertical-align: center;
+}
+
