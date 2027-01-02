@@ -29,6 +29,13 @@ Some constraints implemented into this repo:
 To use this in physical systems where objects have masses, one way of looking at it is to scale positions by 1/sqrt(mass). In the code this is done implicitly, in the implementation of the projection for each particular type of constraint.
 
 
+### Further notes
+
+A projection algorithm is closely related to a distance function -- you just need to calculate the gradient of the squared distance. Thus, work on signed distance functions in computer graphics may be transferable.
+
+For rectangle non-overlap, see also [cola.js](https://marvl.infotech.monash.edu/webcola/).
+
+
 ## Dykstra's Projection Algorithm
 
 Dykstra's Projection Algorithm is used to combine a collection of projection functions into a single combined projection.
@@ -50,9 +57,3 @@ Some possibilities are:
 
 See my [langevitour](https://logarithmic.net/langevitour/) package for an example of this in action.
 
-
-## Further notes
-
-A projection algorithm is closely related to a distance function -- you just need to calculate the gradient of the squared distance. Thus, work on signed distance functions in computer graphics may be transferable.
-
-See also [cola.js](https://marvl.infotech.monash.edu/webcola/).
